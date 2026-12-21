@@ -1,0 +1,10 @@
+[mod]
+id = "tree_capitator"
+name = "Tree Capitator"
+version = "0.1.0"
+authors = ["Emir"]
+description = "Balta ile kirilan agac govdesini zincirleme dusurur."
+
+[config]
+max_logs = 128
+require_axe = true
