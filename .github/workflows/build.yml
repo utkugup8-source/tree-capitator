@@ -1,4 +1,4 @@
-name: Build Tree Capitator HMOD
+name: Build Tree Capitator .h.mod
 
 on:
   workflow_dispatch:
@@ -6,31 +6,42 @@ on:
     branches: [ main ]
 
 jobs:
-  build-android:
+  build-android-hmod:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: android-actions/setup-ndk@v2
-        with:
-          ndk-version: r26d
-          add-to-path: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
-      - name: Build cdylib
-        env:
-          NDK_TOOLCHAIN: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin
-          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
-          CC_aarch64_linux_android: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
-          AR_aarch64_linux_android: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
-        run: cargo build --release --target aarch64-linux-android
-      - name: Package .hmod
+      - name: Locate Android NDK and build cdylib
         run: |
-          mkdir -p pkg/libs/arm64-v8a
-          cp horizon-mod.toml pkg/
-          cp target/aarch64-linux-android/release/libhorizon_tree_capitator.so pkg/libs/arm64-v8a/
-          cd pkg && zip -r ../tree_capitator.hmod .
+          set -eu
+          NDK_ROOT="${ANDROID_NDK_HOME:-}"
+          if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+            NDK_ROOT="$(find /usr/local/lib/android/sdk/ndk -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          echo "Using NDK_ROOT=$NDK_ROOT"
+          if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+            echo "NDK bulunamadi"
+            exit 1
+          fi
+          TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+          cargo build --release --target aarch64-linux-android
+      - name: Stage and package .h.mod (no root wrapper folder)
+        run: |
+          set -eu
+          rm -rf stage && mkdir -p stage/libs/arm64-v8a
+          cp horizon-mod.toml stage/
+          [ -d config ] && cp -r config stage/ || true
+          [ -d assets ] && cp -r assets stage/ || true
+          cp target/aarch64-linux-android/release/libtree_capitator.so stage/libs/arm64-v8a/
+          (cd stage && zip -r ../tree_capitator-26.3.h.mod .)
+      - name: Verify archive root
+        run: unzip -l tree_capitator-26.3.h.mod | head -n 30
       - uses: actions/upload-artifact@v4
         with:
-          name: tree-capitator-hmod
-          path: tree_capitator.hmod
+          name: tree-capitator-h-mod
+          path: tree_capitator-26.3.h.mod
