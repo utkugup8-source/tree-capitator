@@ -7,4 +7,4 @@ api = "26.3"
 side = "both"
 capabilities = ["world", "storage", "game-read"]
 namespaces = ["tree_capitator"]
-experimental = false
+experimental = []
